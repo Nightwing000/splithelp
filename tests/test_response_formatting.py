@@ -145,7 +145,7 @@ FAKE_SQL = "SELECT name, total_paid FROM Users"
 
 
 def _fake_ask(monkeypatch, result):
-    def run_query(_pool, _question):
+    def run_query(_pool, _question, _user_id=None):
         if isinstance(result, Exception):
             raise result
         return QueryResult(FAKE_SQL, result)
@@ -329,3 +329,17 @@ def test_rupee_amounts_pass_the_number_check(monkeypatch):
     ]
 
     assert format_answer("Who owes money?", rows) == "Rahul owes ₹584.00 and Ishan is owed ₹2,336.00."
+
+
+def test_answer_passes_the_asker_to_the_query(monkeypatch):
+    seen = []
+
+    def run_query(_pool, _question, user_id=None):
+        seen.append(user_id)
+        return QueryResult(FAKE_SQL, [{"total_paid": Decimal("1")}])
+
+    monkeypatch.setattr("response_formatting.run_query", run_query)
+
+    answer(object(), "How much have I paid?", user_id=7)
+
+    assert seen == [7]

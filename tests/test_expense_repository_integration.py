@@ -122,7 +122,7 @@ def test_migrations_are_idempotent(pool):
 
 
 def test_read_only_role_can_select_new_columns(pool):
-    # GRANT SELECT ON a table covers columns added later, but prove it.
+    # Grants are per column, so a new column needs setup_read_only_role.py rerun.
     load_dotenv(dotenv_path=ENV_PATH)
     password = os.environ.get("POSTGRES_READONLY_PASSWORD")
     if not password:

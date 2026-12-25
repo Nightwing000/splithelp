@@ -42,10 +42,13 @@ ALLOWED_COLUMNS = {
     },
 }
 
-# Schema columns the NL-to-SQL path must never query (e.g. a future
-# password_hash). Every schema column must be in exactly one of
-# ALLOWED_COLUMNS or here; tests/test_schema_drift.py enforces it.
-EXCLUDED_COLUMNS: dict[str, set[str]] = {}
+# Schema columns the NL-to-SQL path must never query. Every schema column must
+# be in exactly one of ALLOWED_COLUMNS or here; tests/test_schema_drift.py
+# enforces it. SELECT * names no column, so the validator can't catch it: the
+# column grants in scripts/setup_read_only_role.py make PostgreSQL refuse it.
+EXCLUDED_COLUMNS: dict[str, set[str]] = {
+    "users": {"google_sub"},
+}
 
 
 # SQLGlot's canonical names, not Postgres spellings (DATE_TRUNC -> TIMESTAMP_TRUNC,

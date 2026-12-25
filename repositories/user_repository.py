@@ -12,7 +12,7 @@ class UserNotFoundError(Exception):
 class User:
     id: int
     name: str
-    email: str
+    email: str | None  # None: added without an email, can't sign in
     created_at: datetime
     deleted_at: datetime | None
 
@@ -21,7 +21,7 @@ class UserRepository:
     def __init__(self, pool):
         self.pool = pool
 
-    def create(self, name: str, email: str) -> User:
+    def create(self, name: str, email: str | None) -> User:
         with self.pool.connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -76,6 +76,36 @@ class UserRepository:
                     created_at=row[3],
                     deleted_at=row[4],
                 )
+
+    def get_by_google_sub(self, google_sub: str) -> User | None:
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, name, email, created_at, deleted_at FROM Users WHERE google_sub = %s",
+                    (google_sub,),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    return None
+                return User(
+                    id=row[0],
+                    name=row[1],
+                    email=row[2],
+                    created_at=row[3],
+                    deleted_at=row[4],
+                )
+
+    def link_google_sub(self, user_id: int, google_sub: str) -> bool:
+        """Link a Google account; False if the user is missing or already linked."""
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                # The IS NULL check is inside the UPDATE so that two sign-ins
+                # at the same moment can't both see "not linked" and both write.
+                cur.execute(
+                    "UPDATE Users SET google_sub = %s WHERE id = %s AND google_sub IS NULL",
+                    (google_sub, user_id),
+                )
+                return cur.rowcount == 1
 
     def soft_delete(self, user_id: int) -> None:
         with self.pool.connection() as conn:

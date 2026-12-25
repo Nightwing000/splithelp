@@ -1,7 +1,7 @@
-"""Seed a small demo group ("Goa Trip") for trying the bot and NL questions.
+"""Seed a small demo group ("Goa Trip") for trying the app and NL questions.
 
 Safe to rerun: if the demo group already exists, nothing is written.
-Prints the group id to put in SPLITHELP_GROUP_ID.
+Prints the group id and user ids.
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def main() -> None:
             None,
         )
         if existing:
-            print(f"Demo group already exists. SPLITHELP_GROUP_ID={existing.id}")
+            print(f"Demo group already exists. Group id: {existing.id}")
             return
 
         group = groups.create(GROUP_NAME, ishan.id)  # also adds Ishan as a member
@@ -70,8 +70,8 @@ def main() -> None:
                 [ExpenseSplit(user_id, "equal", share) for user_id, share in shares.items()],
             )
 
-        print(f"Seeded '{GROUP_NAME}'. SPLITHELP_GROUP_ID={group.id}")
-        print("User ids for TELEGRAM_USERS:", {person.name: person.id for person in people})
+        print(f"Seeded '{GROUP_NAME}'. Group id: {group.id}")
+        print("User ids:", {person.name: person.id for person in people})
 
 
 if __name__ == "__main__":

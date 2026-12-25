@@ -4,7 +4,11 @@
 CREATE TABLE Users (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
-    email VARCHAR(255) NOT NULL UNIQUE,
+    -- NULL for members added without one (e.g. "Member 3"). UNIQUE still
+    -- holds for real addresses; Postgres allows any number of NULLs.
+    email VARCHAR(255) NULL UNIQUE,
+    -- Google's permanent account id. NULL until the person first signs in.
+    google_sub VARCHAR(255) NULL UNIQUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TIMESTAMP NULL
 );

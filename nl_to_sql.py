@@ -168,15 +168,26 @@ class QueryResult(NamedTuple):
     rows: list[dict] | None
 
 
-def run_query(pool, question: str) -> QueryResult:
+def run_query(pool, question: str, user_id: int | None = None) -> QueryResult:
     """Generate, validate and run SQL; return the SQL alongside the rows.
 
     The phrasing step needs the SQL to know what computed labels mean
     (e.g. that amount_to_pay is ABS(net_balance) for negative balances).
+
+    user_id is the person asking. Row-level security on splitter_readonly
+    (scripts/setup_read_only_role.py) only shows rows from that user's
+    groups. Without it, the read-only role sees no rows at all.
     """
     sql = validate_read_only_sql(generate_sql(question))
     with pool.connection() as conn:
         with conn.cursor() as cur:
+            if user_id is not None:
+                # is_local=true: the setting ends with this transaction, so a
+                # pooled connection never carries one user's id into the
+                # next user's query.
+                cur.execute(
+                    "SELECT set_config('app.user_id', %s, true)", (str(user_id),)
+                )
             cur.execute(sql)
             if cur.description is None:
                 return QueryResult(sql, None)
@@ -185,5 +196,5 @@ def run_query(pool, question: str) -> QueryResult:
             return QueryResult(sql, [dict(zip(columns, row)) for row in rows])
 
 
-def ask(pool, question: str) -> list[dict] | None:
-    return run_query(pool, question).rows
+def ask(pool, question: str, user_id: int | None = None) -> list[dict] | None:
+    return run_query(pool, question, user_id).rows

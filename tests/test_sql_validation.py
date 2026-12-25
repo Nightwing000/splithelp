@@ -150,3 +150,21 @@ def test_trusted_examples_pass_validation(example):
 )
 def test_validate_accepts_common_safe_constructs(sql):
     validate_read_only_sql(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT set_config('app.user_id', '1', false)",
+        "SELECT current_setting('app.user_id')",
+        "SET app.user_id = '1'",
+        "RESET app.user_id",
+        "SELECT * FROM app_visible_group_ids()",
+    ],
+)
+def test_generated_sql_cannot_change_whose_rows_it_sees(sql):
+    # Row-level security trusts app.user_id, which run_query sets for the
+    # asker. The role could call set_config itself, so the validator must
+    # stop generated SQL from doing it.
+    with pytest.raises(SQLValidationError):
+        validate_read_only_sql(sql)

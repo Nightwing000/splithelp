@@ -233,12 +233,15 @@ def format_error(exc: SQLValidationError) -> str:
     return REJECTED_QUERY_MESSAGE
 
 
-def answer(pool, question: str) -> str:
-    """Answer a natural-language question; always returns user-facing text."""
+def answer(pool, question: str, user_id: int | None = None) -> str:
+    """Answer a natural-language question; always returns user-facing text.
+
+    user_id limits the query to that user's groups (see nl_to_sql.run_query).
+    """
     # Only ask() is guarded: format_answer handles its own LLM failures, and
     # a bug there must not be disguised as a rejected query.
     try:
-        sql, rows = run_query(pool, question)
+        sql, rows = run_query(pool, question, user_id)
     except SQLValidationError as exc:
         return format_error(exc)
     except psycopg.errors.QueryCanceled:

@@ -418,3 +418,47 @@ def test_blank_model_override_falls_back_to_default(monkeypatch):
     generate_sql("Show me the users")
 
     assert calls == ["gemini-flash-latest"]
+
+
+def test_run_query_scopes_the_transaction_to_the_asker(monkeypatch):
+    # Row-level security reads app.user_id, so it must be set in the same
+    # transaction, before the generated query runs.
+    executed = []
+
+    class FakeCursor:
+        description = [("id",)]
+
+        def execute(self, sql, params=None):
+            executed.append((sql, params))
+
+        def fetchall(self):
+            return [(1,)]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    class FakeConnection:
+        def cursor(self):
+            return FakeCursor()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    class FakePool:
+        def connection(self):
+            return FakeConnection()
+
+    monkeypatch.setattr("nl_to_sql.generate_sql", lambda _question: "SELECT id FROM Users;")
+
+    run_query(FakePool(), "Show me all users", user_id=42)
+
+    assert executed == [
+        ("SELECT set_config('app.user_id', %s, true)", ("42",)),
+        ("SELECT id FROM Users", None),
+    ]

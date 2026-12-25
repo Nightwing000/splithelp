@@ -186,15 +186,13 @@ class ExpenseRepository:
                     SELECT id, group_id, description, created_at, spent_on, merchant
                     FROM Expenses
                     WHERE group_id = %s
-                    ORDER BY created_at DESC;
+                    ORDER BY spent_on DESC, created_at DESC;
                     """,
                     (group_id,),
                 )
 
-                rows = cur.fetchall()
-
-                expenses = [
-                    Expense(
+                expenses = {
+                    row[0]: Expense(
                         id=row[0],
                         group_id=row[1],
                         description=row[2],
@@ -202,10 +200,48 @@ class ExpenseRepository:
                         spent_on=row[4],
                         merchant=row[5],
                     )
-                    for row in rows
-                ]
+                    for row in cur.fetchall()
+                }
 
-                return expenses
+                # Two queries for the whole group, not two per expense.
+                cur.execute(
+                    """
+                    SELECT ep.id, ep.expense_id, ep.user_id, ep.amount
+                    FROM ExpensePayments ep
+                    JOIN Expenses e ON e.id = ep.expense_id
+                    WHERE e.group_id = %s
+                    ORDER BY ep.id;
+                    """,
+                    (group_id,),
+                )
+                for row in cur.fetchall():
+                    expenses[row[1]].payments.append(
+                        ExpensePayment(id=row[0], expense_id=row[1], user_id=row[2], amount=row[3])
+                    )
+
+                cur.execute(
+                    """
+                    SELECT es.id, es.expense_id, es.user_id, es.split_type, es.amount_owed
+                    FROM ExpenseSplits es
+                    JOIN Expenses e ON e.id = es.expense_id
+                    WHERE e.group_id = %s
+                    ORDER BY es.id;
+                    """,
+                    (group_id,),
+                )
+                for row in cur.fetchall():
+                    expenses[row[1]].splits.append(
+                        ExpenseSplit(
+                            id=row[0],
+                            expense_id=row[1],
+                            user_id=row[2],
+                            split_type=row[3],
+                            amount_owed=row[4],
+                        )
+                    )
+
+                # dicts keep insertion order, so this is still newest first.
+                return list(expenses.values())
 
     def delete_expense(self, expense_id: int) -> None:
         with self.pool.connection() as conn:

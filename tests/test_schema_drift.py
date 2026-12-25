@@ -20,7 +20,7 @@ def test_parses_real_schema():
     # Written out from init/01_schema.sql by hand, independently of
     # ALLOWED_COLUMNS, so this checks the parser rather than the policy.
     assert parse_schema_columns(SCHEMA_PATH.read_text(encoding="utf-8")) == {
-        "users": {"id", "name", "email", "created_at", "deleted_at"},
+        "users": {"id", "name", "email", "google_sub", "created_at", "deleted_at"},
         "groups": {"id", "name", "created_by", "created_at"},
         "groupmembers": {"group_id", "user_id", "joined_at"},
         "expenses": {"id", "group_id", "description", "spent_on", "merchant", "created_at"},
@@ -152,6 +152,10 @@ def test_validator_policy_matches_real_schema():
     schema = parse_schema_columns(SCHEMA_PATH.read_text(encoding="utf-8"))
 
     assert find_schema_drift(schema, ALLOWED_COLUMNS, EXCLUDED_COLUMNS) == []
+
+
+def test_google_sub_is_hidden_from_the_llm():
+    assert "google_sub" in EXCLUDED_COLUMNS.get("users", set())
 
 
 def test_allowed_tables_match_allowed_columns():
